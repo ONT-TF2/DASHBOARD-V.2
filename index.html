@@ -356,7 +356,7 @@
             const start = new Date(e.start);
             const end = new Date(e.end);
 
-            iif (e.allDay) {
+            if (e.allDay) {
     // All-day event dates from Google API are YYYY-MM-DD strings
     // Parse them directly to avoid timezone shifting
     const startParts = e.start.split('-');
