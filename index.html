@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ONT-TF2 DASHBOARD</title>
+
+    <style>
+        /* Apply border-box sizing to all elements so padding/border don't affect width calculations */
+        * { box-sizing: border-box; }
+
+        /* Base page styles — no margin, hidden scrollbars, light grey background */
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: #f4f6f8;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Main layout container — full screen, horizontal split using flexbox */
+        .container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* LEFT COLUMN — contains both calendar panels, stacked vertically
+           Adjust width: 35% to change the left column size (right column is 65%) */
+        .left {
+            width: 35%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 6px;
+        }
+
+        /* RIGHT COLUMN — contains the Google Slides presentation
+           Adjust width: 65% to change the right column size (left column is 35%) */
+        .right {
+            width: 65%;
+            height: 100%;
+            padding: 6px;
+        }
+
+        /* GOOGLE CALENDAR EMBED (top panel on the left)
+           Adjust height: 40% to resize — must add up to 100% with .calendar-agenda below */
+        .calendar-main {
+            height: 40%;
+            flex-shrink: 0;
+            border-radius: 10px;
+            overflow: hidden;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .calendar-main iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* CUSTOM DAILY EVENT WIDGET (bottom panel on the left)
+           Adjust height: 60% to resize — must add up to 100% with .calendar-main above */
+        .calendar-agenda {
+            height: 60%;
+            flex-shrink: 0;
+            border-radius: 10px;
+            overflow: hidden;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* GOOGLE SLIDES wrapper — fills the entire right column */
+        .slides-wrapper {
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+            background: black;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+        }
+
+        .slides-wrapper iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* DASHBOARD HEADER — floating label in top-right corner showing title and live clock */
+        .header {
+            position: absolute;
+            top: 10px;
+            right: 16px;
+            z-index: 10;
+            background: rgba(0,0,0,0.65);
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+        }
+
+        /* ── CUSTOM CALENDAR WIDGET STYLES ── */
+
+        /* Top navigation bar of the custom widget */
+        .cal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #039be5;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .cal-header button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 18px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .cal-header button:hover {
+            background: rgba(255,255,255,0.35);
+        }
+
+        .cal-date-label {
+            font-size: 15px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .cal-date-label .day-name {
+            font-size: 11px;
+            font-weight: 400;
+            opacity: 0.85;
+            display: block;
+        }
+
+        /* Scrollable event list area */
+        .cal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .no-events {
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            margin-top: 20px;
+        }
+
+        /* Individual event card */
+        .event-card {
+            background: #f0f8ff;
+            border-left: 4px solid #039be5;
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+        }
+
+        .event-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 2px;
+        }
+
+        .event-time {
+            font-size: 11px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        /* Event description — preserves line breaks from Google Calendar */
+        .event-description {
+            font-size: 11px;
+            color: #333;
+            white-space: pre-wrap;
+            line-height: 1.5;
+            border-top: 1px solid #d0e8f8;
+            padding-top: 5px;
+            margin-top: 4px;
+        }
+
+        .loading {
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            margin-top: 20px;
+        }
+
+        .error {
+            text-align: center;
+            color: #c0392b;
+            font-size: 12px;
+            margin-top: 20px;
+            padding: 0 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Floating header bar — top right corner, shows dashboard title and live clock -->
+<div class="header">
+    <span>ONT-TF2 Dashboard</span>
+    <span id="datetime"></span>
+</div>
+
+<div class="container">
+
+    <div class="left">
+
+        <!-- GOOGLE CALENDAR EMBED (top panel)
+             To change the calendar source, update the 'src' parameter in the URL below -->
+        <div class="calendar-main">
+            <iframe src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FToronto&showPrint=0&mode=AGENDA&showTz=0&showCalendars=0&showTabs=0&showDate=0&src=aW5mby5vbnRmMkBnbWFpbC5jb20&color=%23039be5" style="border-width:0" frameborder="0" scrolling="no"></iframe>
+        </div>
+
+        <!-- CUSTOM DAILY EVENT WIDGET (bottom panel) -->
+        <div class="calendar-agenda">
+            <div class="cal-header">
+                <button id="prev-btn">&#8249;</button>
+                <div class="cal-date-label">
+                    <span class="day-name" id="day-name"></span>
+                    <span id="date-label"></span>
+                </div>
+                <button id="next-btn">&#8250;</button>
+            </div>
+            <div class="cal-body" id="cal-body">
+                <div class="loading">Loading events...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Google Slides presentation (auto-plays and loops)
+         To change the slide deck, replace the URL with a new published Google Slides embed link
+         delayms=15000 controls how long each slide displays (15000 = 15 seconds) -->
+    <div class="right">
+        <div class="slides-wrapper">
+            <iframe src="https://docs.google.com/presentation/d/e/2PACX-1vTUA1IMyxRLcEeGmVICStyGZaftppJXMDZIIMCT6QneUVaj-_e_26VY-SSOOJROi7_Feu6sp9ULVrz2/pubembed?start=true&loop=true&delayms=15000" frameborder="0" allowfullscreen="true" mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ─────────────────────────────────────────
+    // LIVE CLOCK
+    // Updates the date/time display in the top-right header every second
+    // ─────────────────────────────────────────
+    function updateDateTime() {
+        const now = new Date();
+        const options = {
+            weekday: 'short', year: 'numeric', month: 'short',
+            day: 'numeric', hour: '2-digit', minute: '2-digit'
+        };
+        document.getElementById("datetime").textContent =
+            now.toLocaleString('en-CA', options);
+    }
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
+
+
+    // ─────────────────────────────────────────
+    // SCHEDULED DAILY RELOAD
+    // Reloads the entire page at 2:00am each day
+    // To change the reload time, update the hour value in setHours(2, 0, 0, 0)
+    // ─────────────────────────────────────────
+    function scheduleMidnightReload() {
+        const now = new Date();
+        const reload = new Date();
+        reload.setHours(2, 0, 0, 0);
+        if (reload <= now) reload.setDate(reload.getDate() + 1);
+        setTimeout(() => location.reload(), reload - now);
+    }
+    scheduleMidnightReload();
+
+
+    // ─────────────────────────────────────────
+    // CALENDAR WIDGET CONFIGURATION
+    // CALENDAR_ID: The Google Calendar ID to fetch events from
+    //   — This is the email address associated with the public Google Calendar
+    //   — To change the calendar, replace this with a different public calendar ID
+    // NO PROXY REQUIRED — Uses Google's public JSON feed which allows direct browser access
+    // ─────────────────────────────────────────
+    const CALENDAR_ID = 'info.ontf2@gmail.com';
+
+    // Stores all parsed calendar events
+    let allEvents = [];
+
+    // Tracks the currently displayed date — defaults to today
+    let currentDate = new Date();
+    currentDate.setHours(0, 0, 0, 0);
+
+
+    // ─────────────────────────────────────────
+    // FORMAT DATE LABEL
+    // Updates the day name and date text in the widget header
+    // ─────────────────────────────────────────
+    function formatLabel(date) {
+        const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        document.getElementById('day-name').textContent = days[date.getDay()];
+        document.getElementById('date-label').textContent =
+            months[date.getMonth()] + ' ' + date.getDate() + ', ' + date.getFullYear();
+    }
+
+
+    // ─────────────────────────────────────────
+    // FORMAT TIME FOR DISPLAY
+    // Converts a Date object to a human-readable time string (e.g. "1:00 PM")
+    // ─────────────────────────────────────────
+    function formatTime(date) {
+        return date.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
+    }
+
+
+    // ─────────────────────────────────────────
+    // SAME DAY CHECK
+    // Returns true if two Date objects fall on the same calendar day
+    // ─────────────────────────────────────────
+    function sameDay(a, b) {
+        return a.getFullYear()===b.getFullYear() &&
+               a.getMonth()===b.getMonth() &&
+               a.getDate()===b.getDate();
+    }
+
+
+    // ─────────────────────────────────────────
+    // RENDER DAY
+    // Filters all events to only those matching the currently selected date
+    // Then builds and injects the HTML event cards into the widget
+    // ─────────────────────────────────────────
+    function renderDay() {
+        formatLabel(currentDate);
+        const body = document.getElementById('cal-body');
+
+        const dayEvents = allEvents.filter(e => {
+            const start = new Date(e.start);
+            const end = new Date(e.end);
+
+            if (e.allDay) {
+                // All-day events: check if currentDate falls within the event's date range
+                start.setHours(0,0,0,0);
+                end.setHours(0,0,0,0);
+                return currentDate >= start && currentDate < end;
+            }
+
+            // Timed events: check if the event starts on the current day
+            return sameDay(currentDate, start);
+        });
+
+        dayEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
+
+        if (dayEvents.length === 0) {
+            body.innerHTML = '<div class="no-events">No events for this day.</div>';
+            return;
+        }
+
+        body.innerHTML = dayEvents.map(e => {
+            const start = new Date(e.start);
+            const end = new Date(e.end);
+
+            // Format time string — "All Day" for all-day events, or "1:00 PM – 3:00 PM" for timed
+            const timeStr = e.allDay ? 'All Day' : formatTime(start) + ' – ' + formatTime(end);
+
+            // Only render description and location if they exist
+            const desc = e.description ? `<div class="event-description">${e.description}</div>` : '';
+            const loc = e.location ? `<div class="event-time">📍 ${e.location}</div>` : '';
+
+            return `<div class="event-card">
+                <div class="event-title">${e.title || 'Untitled Event'}</div>
+                <div class="event-time">${timeStr}</div>
+                ${loc}${desc}
+            </div>`;
+        }).join('');
+    }
+
+
+    // ─────────────────────────────────────────
+    // LOAD CALENDAR
+    // Fetches events from Google's public JSON feed — no proxy required
+    // Pulls a 12 month window (6 months back, 6 months forward) to ensure all events are captured
+    // ─────────────────────────────────────────
+    async function loadCalendar() {
+        try {
+            // Build date range — 6 months back to 6 months forward
+            const timeMin = new Date();
+            timeMin.setMonth(timeMin.getMonth() - 6);
+
+            const timeMax = new Date();
+            timeMax.setMonth(timeMax.getMonth() + 6);
+
+            // Google public calendar JSON feed URL — no API key required for public calendars
+            const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events?key=AIzaSyDOEfyuKM2gMh0qmnDuZgqZkAuFeJAcats&timeMin=${timeMin.toISOString()}&timeMax=${timeMax.toISOString()}&singleEvents=true&orderBy=startTime&maxResults=500`;
+
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('Fetch failed');
+            const data = await res.json();
+
+            // Map Google Calendar API response into a simpler event object format
+            allEvents = data.items.map(item => ({
+                title: item.summary || '',
+                description: item.description || '',
+                location: item.location || '',
+                // All-day events use 'date', timed events use 'dateTime'
+                allDay: !!item.start.date,
+                start: item.start.dateTime || item.start.date,
+                end: item.end.dateTime || item.end.date
+            }));
+
+            renderDay();
+        } catch (err) {
+            document.getElementById('cal-body').innerHTML =
+                `<div class="error">Could not load calendar.<br><small>${err.message}</small></div>`;
+        }
+    }
+
+
+    // ─────────────────────────────────────────
+    // NAVIGATION BUTTONS
+    // Prev/Next arrows move currentDate backward or forward by one day and re-render
+    // ─────────────────────────────────────────
+    document.getElementById('prev-btn').addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() - 1);
+        renderDay();
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() + 1);
+        renderDay();
+    });
+
+
+    // ─────────────────────────────────────────
+    // INITIALIZE
+    // Load calendar data on page load, then silently refresh every hour
+    // ─────────────────────────────────────────
+    loadCalendar();
+    setInterval(loadCalendar, 60 * 60 * 1000);
+</script>
+
+</body>
+</html>
