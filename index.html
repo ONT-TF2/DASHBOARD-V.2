@@ -356,12 +356,15 @@
             const start = new Date(e.start);
             const end = new Date(e.end);
 
-            if (e.allDay) {
-                // All-day events: check if currentDate falls within the event's date range
-                start.setHours(0,0,0,0);
-                end.setHours(0,0,0,0);
-                return currentDate >= start && currentDate < end;
-            }
+            iif (e.allDay) {
+    // All-day event dates from Google API are YYYY-MM-DD strings
+    // Parse them directly to avoid timezone shifting
+    const startParts = e.start.split('-');
+    const startLocal = new Date(+startParts[0], +startParts[1]-1, +startParts[2]);
+    const endParts = e.end.split('-');
+    const endLocal = new Date(+endParts[0], +endParts[1]-1, +endParts[2]);
+    return currentDate >= startLocal && currentDate < endLocal;
+}
 
             // Timed events: check if the event starts on the current day
             return sameDay(currentDate, start);
